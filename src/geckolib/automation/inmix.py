@@ -38,6 +38,7 @@ class GeckoInMixZone(GeckoLight):
     def __init__(self, facade: GeckoAsyncFacade, inmix: GeckoInMix, zone: int) -> None:
         """Initialize the Li light."""
         super().__init__(facade, f"Zone {zone}", f"InMixZone{zone}")
+        self._zone = zone
         if zone <= inmix.number_of_zones:
             self.set_availability(is_available=True)
         else:
@@ -79,7 +80,6 @@ class GeckoInMixZone(GeckoLight):
             accessor.watch(self._on_change)
 
         self._brightness = 255
-        self._zone = zone
         self._get_inmix()
         self._ignore_changes = False
 
@@ -212,7 +212,7 @@ class GeckoInMixSynchro(GeckoSelect):
     def __init__(self, facade: GeckoAsyncFacade, inmix: GeckoInMix) -> None:
         """Initialize the sync class."""
         super().__init__(facade, "Zone Syncronization", "INMIXSYNC")
-        if inmix.number_of_zones == 1:
+        if inmix.number_of_zones < 2:  # noqa: PLR2004
             return
         self.set_availability(is_available=True)
 
