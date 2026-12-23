@@ -335,8 +335,10 @@ class PackGenerator:
         xml.attrib["UserDemands"] = self.add_constant(user_demands)
 
         # Errors are all properties in the <ErrorMessages> tag,
-        # anything with Err in the name
-        known_err_tags = ["OverTemp", "TempNotValid", "SlaveOverTemp"]
+        # anything with Err in the name.
+        # OverTemp and TempNotValid are regulation status flags, not faults, and
+        # showed as errors on spas whose keypad reported none (issue #110).
+        known_err_tags = ["SlaveOverTemp"]
         errors = [element.tag for element in xml.findall("./ErrorMessages/*")] + [
             element.tag
             for element in xml.findall(".//*")

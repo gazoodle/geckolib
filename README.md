@@ -349,6 +349,9 @@ because that was to mitigate the missing change updates. Anyway, quite a big pro
   #108). The heater stays available, `current_temperature` is `None` while the reading is
   not valid, and there is a new `is_temperature_valid` property. **Clients that used
   `water_heater.is_available` to hide a bad temperature need to use the new property**
+- `OverTemp` and `TempNotValid` are no longer listed by the Error sensor. They are
+  regulation status flags and were shown as errors on spas whose keypad reported none
+  (issue #110). The spa pack's overheat error, `RegOverHeat`, is still reported
 - inMix colour changes now reach the spa. Writes to the inMix block quoted the main spa
   pack, so the in.touch2 module acknowledged them and then discarded them (integration
   issue #174). Brightness is now shared between red, green and blue as the in.touch2 app

@@ -105,6 +105,10 @@ class TestSnapshots(IsolatedAsyncioTestCase):
         self.assertIsNone(heater.current_temperature)
         self.assertIn("Temperature not valid", str(heater))
 
+        # It is a regulation status, not a fault (issue #110).
+        self.assertNotIn("TempNotValid", spa.struct.error_keys)
+        self.assertNotIn("OverTemp", spa.struct.error_keys)
+
     async def test_inYT_Pump1Low(self) -> None:  # noqa: N802
         facade = await self.build_facade(
             "snapshots/inYT-Pump1Lo-2020-12-13 11_19_35.snapshot"

@@ -110,7 +110,6 @@ class GeckoLogStruct:
             "HeaterStuck",
             "KinPumpOff",
             "ModbusHeatPumpErrorID",
-            "OverTemp",
             "P1HStuck",
             "P2HStuck",
             "RegOverHeat",
@@ -131,7 +130,6 @@ class GeckoLogStruct:
             "SlaveRelayStuck",
             "SlaveThermFuseErr",
             "SlaveThermistanceErr",
-            "TempNotValid",
             "ThermFuseErr",
             "ThermistanceErr",
         ]

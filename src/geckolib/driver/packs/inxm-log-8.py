@@ -111,7 +111,6 @@ class GeckoLogStruct:
             "RhRegProbeErr",
             "ScanErr",
             "SupplyErr",
-            "TempNotValid",
             "ThermistanceErr",
             "rHId",
         ]
