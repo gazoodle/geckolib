@@ -5,7 +5,7 @@
 import datetime
 import logging
 import sys
-import traceback
+import threading
 from time import sleep
 from typing import Any, Self
 
@@ -23,6 +23,25 @@ _LOGGER = logging.getLogger(__name__)
 
 SHELL_UUID = "02ac6d28-42d0-41e3-ad22-274d0aa491da"
 
+# Commands that can run before any spa has been located.
+COMMANDS_WITHOUT_SPA = {
+    "",
+    "?",
+    "about",
+    "discover",
+    "EOF",
+    "exit",
+    "help",
+    "license",
+    "logfile",
+    "loglevel",
+}
+# Commands that need the list of located spas, but no connection.
+COMMANDS_WITH_LOCATED_SPAS = {"list", "manage"}
+# How long a command waits for the spa before it gives up. A connection over
+# a poor RF link can take most of a minute.
+SPA_WAIT_TIMEOUT_IN_SECONDS = 60
+
 
 class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
     """Client shell to explore spa capabilities."""
@@ -37,8 +56,8 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
         tested every setting and it might be that you prevent your spa pack from
         operating as it used to do.
 
-        I strongly suggest dumping the configuration values with the "config" command
-        and recording them somewhere safe.
+        I strongly suggest taking a copy of the spa data with the "snapshot" command and
+        recording it somewhere safe.
 
         </Disclaimer>
 
@@ -47,6 +66,15 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
     def __init__(self) -> None:
         """Initialize the GeckoShell class."""
         self.spas = None
+
+        # The command loop runs on the main thread and the spa manager on the
+        # async thread, so commands wait on these rather than on the facade.
+        # _located is set when discovery has finished. _settled is set when
+        # there is nothing more to wait for: the connection attempt has
+        # finished, or there is no single spa to connect to automatically.
+        self._located = threading.Event()
+        self._settled = threading.Event()
+
         GeckoAsyncSpaMan.__init__(self, SHELL_UUID)
         GeckoCmd.__init__(self, self)
 
@@ -89,19 +117,27 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
             self.spas = self._spa_descriptors
             number_of_spas = len(self.spas)
             print(f"Found {number_of_spas} spas", flush=True)
+            if number_of_spas == 1:
+                self.do_manage("1")
+            else:
+                self._settled.set()
+            self._located.set()
+
             if number_of_spas == 0:
                 _LOGGER.warning(
                     "Try using the iOS or Android app to confirm they are "
                     "functioning correctly"
                 )
                 sys.exit(1)
-            if number_of_spas == 1:
-                self.do_manage("1")
-            else:
+            if number_of_spas > 1:
                 print(self.prompt, end="", flush=True)
 
         elif event == GeckoSpaEvent.CONNECTION_FINISHED:
-            assert self.facade is not None  # noqa: S101
+            if self.facade is None:
+                print("connection failed, see the log for the reason", flush=True)
+                self._settled.set()
+                return
+
             print(f"connected to {self.facade.name}!", flush=True)
             self.prompt = f"{self.facade.name}$ "
 
@@ -122,7 +158,8 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
                     )
                     func_ptr = getattr(GeckoShell, func_name)
                     func_ptr.__doc__ = (
-                        f"Set pump {device.name} mode: {device.key} <OFF|LO|HI>"
+                        f"Set pump {device.name} mode: "
+                        f"{device.key} <{'|'.join(device.modes)}>"
                     )
                 else:
                     func_name = f"do_{device.key}"
@@ -144,6 +181,24 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
 
             self.do_state("")
             print(self.prompt, end="", flush=True)
+            self._settled.set()
+
+    def precmd(self, line: str) -> str:
+        """Hold a command back until the spa it needs is there."""
+        command = line.split(" ", 1)[0]
+
+        if command in COMMANDS_WITH_LOCATED_SPAS:
+            if not self._located.wait(SPA_WAIT_TIMEOUT_IN_SECONDS):
+                print("Discovery has not finished")
+                return ""
+
+        elif command not in COMMANDS_WITHOUT_SPA:
+            self._settled.wait(SPA_WAIT_TIMEOUT_IN_SECONDS)
+            if self.facade is None:
+                print("Must be connected to a spa")
+                return ""
+
+        return super().precmd(line)
 
     def do_discover(self, arg: str) -> None:
         """
@@ -173,6 +228,7 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
             flush=True,
         )
         _LOGGER.debug(spa_descriptor)
+        self._settled.clear()
         self._spa_identifier = spa_descriptor.identifier_as_string
         self._state_change.set()
 
@@ -186,11 +242,12 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
 
     async def pump_command(self, arg: str, device: GeckoPump) -> None:
         """Set a pump mode <mode>."""
+        if arg not in device.modes:
+            print(f"Pump {device.name} modes are {', '.join(device.modes)}")
+            return
+
         print(f"Set pump {device.name} {arg}")
-        try:
-            await device.async_set_mode(arg)
-        except Exception:  # noqa: BLE001
-            traceback.print_exc()
+        await device.async_set_mode(arg)
 
     async def do_key(self, arg: str) -> None:
         """
@@ -253,7 +310,8 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
             *self.facade.binary_sensors,
             self.facade.eco_mode,
         ]
-        return [f"{state.monitor}" for state in states]
+        # Not every spa has an eco mode.
+        return [f"{state.monitor}" for state in states if state is not None]
 
     def monitor_compare_states(self, states: list[str]) -> bool:
         """Compare the current monitor states."""
@@ -329,14 +387,18 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
         """Set the spa setpoint temperature : setpoint <temp>."""
         await self.facade.water_heater.async_set_target_temperature(float(arg))
 
-    def do_eco(self, arg: str) -> None:
+    async def do_eco(self, arg: str) -> None:
         """Set the spa eco mode : eco on|off."""
+        # precmd only lets this run once the spa is connected.
         assert self.facade is not None  # noqa: S101
-        assert self.facade.eco_mode is not None  # noqa: S101
+        if self.facade.eco_mode is None:
+            print("This spa has no eco mode")
+            return
+
         if arg.lower() == "off":
-            self.facade.eco_mode.turn_off()
+            await self.facade.eco_mode.async_turn_off()
         else:
-            self.facade.eco_mode.turn_on()
+            await self.facade.eco_mode.async_turn_on()
 
     def get_snapshot_data(self) -> dict:
         """Proxy for the spa."""

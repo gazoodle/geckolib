@@ -57,16 +57,23 @@ class AsyncCmd(cmd.Cmd):
             while not self.stop_event.is_set():
                 try:
                     coroutine, args = self.queue.get(timeout=0.01)
-                    _LOGGER.debug("Run coroutine %s with %s", coroutine, args)
-                    await coroutine(*args)
-                    self.queue.task_done()
                 except Empty:
                     await asyncio.sleep(0)
+                    continue
+
+                try:
+                    _LOGGER.debug("Run coroutine %s with %s", coroutine, args)
+                    await coroutine(*args)
                 except asyncio.CancelledError:
                     _LOGGER.debug("Command loop cancelled")
                     raise
                 except Exception:
                     _LOGGER.exception("Command loop exception, logged and continue")
+                finally:
+                    # Always mark the command done, even when it failed,
+                    # because do_exit waits on the queue and would otherwise
+                    # hang for ever after one failing command.
+                    self.queue.task_done()
         finally:
             aexit = self.__getattribute__("__aexit__")
             if aexit is not None:
@@ -88,8 +95,26 @@ class AsyncCmd(cmd.Cmd):
             return ""
         return line
 
+    def onecmd(self, line: str) -> bool:
+        """Run one command, a failing command is logged and the loop continues."""
+        # cmd.Cmd turns the end of piped input into an "EOF" command.
+        if line == "EOF":
+            return self.do_exit(line)
+
+        try:
+            return super().onecmd(line)
+        except Exception:
+            _LOGGER.exception("Command exception, logged and continue")
+            return False
+
     def do_exit(self, _line: str) -> bool:
         """Stop the async loop and exits the program."""
+        # Let the async commands already queued run first, otherwise a
+        # scripted `"setpoint 37" exit` stops the loop before the setpoint
+        # has been sent. A dead loop will never empty the queue.
+        if self.thread.is_alive():
+            self.queue.join()
+
         self.stop_event.set()
         self.thread.join()
         return True
