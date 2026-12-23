@@ -86,6 +86,25 @@ class TestSnapshots(IsolatedAsyncioTestCase):
         self.assertEqual(39.0, facade.water_heater.current_temperature)
         self.assertEqual("°C", facade.water_heater.temperature_unit)
 
+    async def test_temp_not_valid(self) -> None:
+        spa = GeckoAsyncSpa("snapshots/3-pump-types.snapshot")
+        await spa.async_init()
+        heater = GeckoAsyncFacade(spa, self.taskman).water_heater
+        self.assertTrue(heater.is_temperature_valid)
+        self.assertIsNotNone(heater.current_temperature)
+
+        # Set the flag, as the pack does after a restart or in an energy
+        # saving mode.
+        accessor = spa.accessors["TempNotValid"]
+        flagged = spa.struct.status_block[accessor.pos] | (1 << accessor.bitpos)
+        spa.struct.replace_status_block_segment(accessor.pos, bytes([flagged]))
+
+        # The heater is still there, only its temperature is unknown.
+        self.assertTrue(heater.is_available)
+        self.assertFalse(heater.is_temperature_valid)
+        self.assertIsNone(heater.current_temperature)
+        self.assertIn("Temperature not valid", str(heater))
+
     async def test_inYT_Pump1Low(self) -> None:  # noqa: N802
         facade = await self.build_facade(
             "snapshots/inYT-Pump1Lo-2020-12-13 11_19_35.snapshot"

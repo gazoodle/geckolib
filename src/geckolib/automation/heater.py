@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from geckolib.automation.power import GeckoPower
 from geckolib.const import GeckoConstants
@@ -35,8 +35,8 @@ class GeckoWaterHeaterAbstract(GeckoPower):
 
     @property
     @abstractmethod
-    def current_temperature(self) -> float:
-        """Get the current temperature."""
+    def current_temperature(self) -> float | None:
+        """Get the current temperature, None if it isn't known."""
 
     @property
     @abstractmethod
@@ -204,8 +204,24 @@ class GeckoWaterHeater(GeckoWaterHeaterAbstract):
         )
 
     @property
-    def current_temperature(self) -> float:
-        """Get the current temperature of the water."""
+    def is_temperature_valid(self) -> bool:
+        """
+        Is the temperature reading from the spa pack valid.
+
+        The pack sets TempNotValid when it can't trust its reading, for example
+        just after a restart or while the water isn't circulating in an energy
+        saving mode. The heater is still there and can still be controlled, so
+        this is kept separate from is_available.
+        """
+        return (
+            self._temp_not_valid_sensor is None or not self._temp_not_valid_sensor.state
+        )
+
+    @property
+    def current_temperature(self) -> float | None:
+        """Get the current temperature of the water, None if it isn't valid."""
+        if not self.is_temperature_valid:
+            return None
         return self._current_temperature_sensor.state
 
     @property
@@ -254,14 +270,19 @@ class GeckoWaterHeater(GeckoWaterHeaterAbstract):
             return GeckoConstants.WATER_HEATER_COOLING
 
         # Finally, it's down to the actual temperatures
-        if self.current_temperature < self.real_target_temperature:
+        current_temperature = self.current_temperature
+        if current_temperature is None:
+            return GeckoConstants.WATER_HEATER_IDLE
+        if current_temperature < self.real_target_temperature:
             return GeckoConstants.WATER_HEATER_HEATING
-        if self.current_temperature > self.real_target_temperature:
+        if current_temperature > self.real_target_temperature:
             return GeckoConstants.WATER_HEATER_COOLING
         return GeckoConstants.WATER_HEATER_IDLE
 
-    def format_temperature(self, temperature: float) -> str:
+    def format_temperature(self, temperature: float | None) -> str:
         """Format a temperature value to a printable string."""
+        if temperature is None:
+            return "not valid"
         return f"{temperature:.1f}{self.temperature_unit}"
 
     def __str__(self) -> str:
@@ -275,13 +296,6 @@ class GeckoWaterHeater(GeckoWaterHeaterAbstract):
                 f"{self.current_operation}"
             )
         return f"{self.name}: Not present"
-
-    def _on_change(
-        self, sender: Any = None, old_value: Any = None, new_value: Any = None
-    ) -> None:
-        if self._temp_not_valid_sensor is not None:
-            self.set_availability(is_available=not self._temp_not_valid_sensor.state)
-        return super()._on_change(sender, old_value, new_value)
 
     @property
     def monitor(self) -> str:
