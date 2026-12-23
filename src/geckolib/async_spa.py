@@ -11,6 +11,7 @@ from types import ModuleType
 from typing import Any
 
 from geckolib.driver.accessor import GeckoStructAccessor
+from geckolib.driver.async_spastruct import INMIX_PACKTYPE
 from geckolib.driver.protocol.reminders import GeckoReminderType
 from geckolib.driver.protocol.watercare import GeckoSetWatercareModeProtocolHandler
 
@@ -758,6 +759,24 @@ class GeckoAsyncSpa(Observable):
             updates=updates,
         )
 
+    def _pack_identity_at(self, pos: int) -> tuple[int, int, int]:
+        """
+        Get the pack type, config and log versions to quote for a write at pos.
+
+        The inMix accessory is a pack in its own right, with its own block of
+        the status data. A write into that block that quotes the main spa
+        pack is acknowledged by the in.touch2 module, but then thrown away.
+        """
+        inmix_log = self.struct.inmix_log_class
+        inmix_config = self.struct.inmix_config_class
+        if (
+            inmix_log is not None
+            and inmix_config is not None
+            and inmix_log.begin <= pos < inmix_log.end
+        ):
+            return (INMIX_PACKTYPE, inmix_config.version, inmix_log.version)
+        return (self.pack_type, self.config_version, self.log_version)
+
     async def async_on_set_value(self, pos: int, length: int, newvalue: Any) -> None:
         """Set the data block to a specific value."""
         try:
@@ -772,9 +791,7 @@ class GeckoAsyncSpa(Observable):
             pack_command_handler = await self._protocol.get(
                 lambda: GeckoPackCommandProtocolHandler.set_value(
                     self._protocol.get_and_increment_sequence_counter(command=True),
-                    self.pack_type,
-                    self.config_version,
-                    self.log_version,
+                    *self._pack_identity_at(pos),
                     pos,
                     length,
                     newvalue,

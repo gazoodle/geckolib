@@ -149,14 +149,44 @@ class GeckoInMixZone(GeckoLight):
         self._brightness = brightness
         await self._set_inmix()
 
+    @staticmethod
+    def levels_from_rgb(rgb: tuple[int, int, int], brightness: int) -> list[int]:
+        """
+        Get the red, green and blue levels to send for a colour and brightness.
+
+        The inMix shares one budget between the three levels, the in.touch2
+        app always sends levels that add up to about 254. Levels that add up
+        to more than that come out washed out towards white, so the
+        brightness is shared out in proportion to the colour.
+        """
+        total = sum(rgb)
+        if total == 0:
+            return [0, 0, 0]
+        return [round(brightness * channel / total) for channel in rgb]
+
+    @staticmethod
+    def rgb_from_levels(
+        levels: tuple[int, int, int],
+    ) -> tuple[tuple[int, int, int], int]:
+        """Get the colour and brightness that the levels represent."""
+        brightness = min(255, max(1, sum(levels)))
+        peak = max(1, *levels)
+        red, green, blue = (int(255 * level / peak) for level in levels)
+        return ((red, green, blue), brightness)
+
     async def _set_inmix(self) -> None:
         self._ignore_changes = True
+
+        # A preset colour takes precedence over the levels, see the notes at
+        # the top of this file.
+        await self._color_accessor.async_set_value("NO_COLOR")
         await self._mode_accessor.async_set_value("RGB")
-        rgb = self._rgb
-        br = self._brightness
-        await self._red_accessor.async_set_value(int(rgb[0] * br / 255))
-        await self._green_accessor.async_set_value(int(rgb[1] * br / 255))
-        await self._blue_accessor.async_set_value(int(rgb[2] * br / 255))
+
+        red, green, blue = self.levels_from_rgb(self._rgb, self._brightness)
+        await self._red_accessor.async_set_value(red)
+        await self._green_accessor.async_set_value(green)
+        await self._blue_accessor.async_set_value(blue)
+
         self._ignore_changes = False
         self._on_change()
 
@@ -188,13 +218,7 @@ class GeckoInMixZone(GeckoLight):
             self._blue_accessor.value,
         )
         _LOGGER.debug("get_inmix: Got %s", rgb)
-        self._brightness: int = max(1, *rgb)
-        # Scale the colours from the apparent brightness
-        self._rgb = (
-            int(255 * rgb[0] / self._brightness),
-            int(255 * rgb[1] / self._brightness),
-            int(255 * rgb[2] / self._brightness),
-        )
+        self._rgb, self._brightness = self.rgb_from_levels(rgb)
         _LOGGER.debug("scaled %s", self._rgb)
 
     def _on_change(
@@ -319,6 +343,11 @@ class GeckoInMix(GeckoPower):
             while True:
                 await self._update_event.wait()
 
+                # Clear the event before the block is copied. A change made
+                # while the send below is in flight then sets it again and
+                # gets sent on the next pass, rather than being lost.
+                self._update_event.clear()
+
                 _LOGGER.debug("Perform struct update")
                 block_size = len(self.zones) * 7
                 data = self.facade.spa.struct.status_block[
@@ -327,7 +356,6 @@ class GeckoInMix(GeckoPower):
                 await self.facade.spa.async_on_set_value(
                     self.struct_begin, block_size, data
                 )
-                self._update_event.clear()
 
         except asyncio.CancelledError:
             _LOGGER.debug("Facade update loop cancelled")
