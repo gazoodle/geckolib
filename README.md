@@ -106,9 +106,10 @@ Spa$ help
 
 Documented commands (type help <topic>):
 ========================================
-BL  P2      discover  get      list    refresh   snapshot  watercare
-LI  about   download  help     live    set       state
-P1  config  exit      license  manage  setpoint  version
+BL  about      exit     key      loglevel  peek      snapshot
+LI  accessors  get      license  manage    refresh   state
+P1  discover   help     list     monitor   set       version
+P2  eco        hexdump  logfile  pack      setpoint  watercare
 
 Spa$ help watercare
 Set the active watercare mode to one of ['Away From Home', 'Standard', 'Energy Saving', 'Super Energy Saving', 'Weekender'] : WATERCARE <mode>
@@ -144,6 +145,18 @@ was started in the file `shell.log`
 If you want to start the client and point it at a specific IP address (maybe you have your SPA on a different subnet), you can issue the discovery command as part of the launch parameters
 
 `python3 -m geckolib shell "discover 192.168.1.2"`
+
+Each launch parameter is one command, so a command with arguments needs quotes. Commands
+that need a spa wait until it is connected, and `exit` waits for the commands before it to
+finish, so you can run the shell from a script or a cron job
+
+`python3 -m geckolib shell "setpoint 37" exit`
+
+Commands can be piped in too, the shell exits when the input ends
+
+`echo "setpoint 37" | python3 -m geckolib shell`
+
+If more than one spa is found, put a `manage` command first, for example `"manage 2"`
 
 # Simulator Usage
 
@@ -329,6 +342,24 @@ because that was to mitigate the missing change updates. Anyway, quite a big pro
 ## Done/Fixed in 1.0.17
 
 - Address Gecko Alliance in.touch2 retirement email.
+- Fix `AttributeError: 'GeckoInMixZone' object has no attribute '_zone'` on connecting to a
+  spa that reports fewer inMix zones than it has slots for (issue #107) [@kopersyn]
+- The heater is no longer reported as "Not present" while the spa pack has `TempNotValid`
+  set, which packs do in normal energy saving operation as well as after a restart (issue
+  #108). The heater stays available, `current_temperature` is `None` while the reading is
+  not valid, and there is a new `is_temperature_valid` property. **Clients that used
+  `water_heater.is_available` to hide a bad temperature need to use the new property**
+- inMix colour changes now reach the spa. Writes to the inMix block quoted the main spa
+  pack, so the in.touch2 module acknowledged them and then discarded them (integration
+  issue #174). Brightness is now shared between red, green and blue as the in.touch2 app
+  does, a preset colour is cleared when a colour is set, and a change made while another
+  was being sent is no longer lost. Thanks to @70m45999 for finding the cause
+- The shell can be scripted: commands on the command line wait for the spa to connect,
+  `exit` waits for them to finish, and piped input exits at the end (issue #103)
+- Fix the shell `eco` command, the pump commands' help text and the pump mode check. A
+  failing command no longer ends the shell (issue #101)
+- The shell disclaimer pointed at a `config` command that doesn't exist (issue #102)
+- Bump requests to 2.34.2 and pytest-asyncio to 1.4.0
 
 ## Done/Fixed in 1.0.16
 
