@@ -386,6 +386,23 @@ it impacts the behaviour of the library, it needs changing. Anyway, it's back to
 this also revealed was that we don't need to do the full structure refresh that we had been doing either
 because that was to mitigate the missing change updates. Anyway, quite a big protocol change.
 
+## Done/Fixed in 1.0.18
+
+- Watercare schedules can be read, added, modified and deleted (PR #106) [@jamietre]. The
+  facade has `water_care.schedules`, `async_add_schedule`, `async_modify_schedule` and
+  `async_delete_schedule`, and the shell has `schedules` and `schedule add|modify|delete`.
+  The whole schedule list is now read: the spa sends it in several packets, and only the
+  first was read before
+- A schedule change is sent to the spa once and is never repeated. Schedules are numbered
+  by position, so a repeated delete would remove the next schedule. If the spa does not
+  acknowledge a change, or does not answer a request for its schedules, the library logs a
+  warning and stays connected
+- The in.touch2 radio channel can be changed, to a channel from 10 to 31, with
+  `spa.async_set_channel` and the shell `channel` command (PR #106) [@jamietre]. The
+  module may be unreachable for a short while as it retunes
+- The library works on Windows: UDP discovery, the spa connection, and importing the
+  library where curses is not installed (PR #100) [@spudwebb]
+
 ## Done/Fixed in 1.0.17
 
 - Address Gecko Alliance in.touch2 retirement email.
