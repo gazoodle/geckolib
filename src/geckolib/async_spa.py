@@ -944,17 +944,22 @@ class GeckoAsyncSpa(Observable):
             )
         )
         if handler is None:
-            _LOGGER.error(
-                "Cannot get watercare schedules, protocol retry time exceeded"
-            )
-            await self._event_handler(GeckoSpaEvent.ERROR_PROTOCOL_RETRY_TIME_EXCEEDED)
+            # Not every in.touch2 has been seen to answer this request, so a
+            # missing answer must not count as a lost connection. The ping loop
+            # already notices a spa that has really gone.
+            _LOGGER.warning("The spa did not send its watercare schedules")
             return None
         return handler.schedules
 
     async def _async_change_watercare_schedule(
         self, what: str, create: Callable[[int], Any]
     ) -> bool:
-        """Send a schedule change and wait for the spa to acknowledge it."""
+        """
+        Send a schedule change once and wait for the spa to acknowledge it.
+
+        Returns False if no acknowledgement arrived. The change may still have
+        been made, so the caller must read the schedules again to find out.
+        """
         if not self.is_connected:
             _LOGGER.warning("Cannot %s watercare schedule when spa not connected", what)
             return False
@@ -962,12 +967,21 @@ class GeckoAsyncSpa(Observable):
             _LOGGER.debug("Cannot %s watercare schedule when spa not responding", what)
             return False
         assert self._protocol is not None  # noqa: S101
+
+        # Schedules are numbered by position, so a change must never be sent
+        # twice: if only the acknowledgement was lost, a second delete removes
+        # the next schedule and a second add makes a duplicate. Waiting the whole
+        # protocol timeout for the one packet leaves no time for a re-send.
         handler = await self._protocol.get(
-            lambda: create(self._protocol.get_and_increment_sequence_counter())
+            lambda: create(self._protocol.get_and_increment_sequence_counter()),
+            None,
+            GeckoConfig.PROTOCOL_TIMEOUT_IN_SECONDS,
         )
+
         if handler is None:
-            _LOGGER.error("Cannot %s watercare schedule, retry time exceeded", what)
-            await self._event_handler(GeckoSpaEvent.ERROR_PROTOCOL_RETRY_TIME_EXCEEDED)
+            # The spa refusing a schedule is not a lost connection, so no error
+            # event: the ping loop already notices a spa that has really gone.
+            _LOGGER.warning("The spa did not acknowledge the %s of a schedule", what)
             return False
         return True
 
