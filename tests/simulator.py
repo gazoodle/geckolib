@@ -25,4 +25,4 @@ def install_logging() -> None:
 
 
 install_logging()
-GeckoSimulator.run(["load snapshots/default.snapshot", "start"] + sys.argv[1:])
+GeckoSimulator.run(["load snapshots/default.snapshot", "start", *sys.argv[1:]])

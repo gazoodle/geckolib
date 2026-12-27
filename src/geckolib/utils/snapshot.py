@@ -127,7 +127,7 @@ class GeckoSnapshot:
         (self._log_version,) = groups
 
     def _re_config_and_log(self, groups: tuple[str | Any, ...]) -> None:
-        (type_, self._config_version, self._log_version) = groups
+        (_type, self._config_version, self._log_version) = groups
 
     def _re_data(self, groups: tuple[str | Any, ...]) -> None:
         self._bytes = bytes(
@@ -310,7 +310,7 @@ class GeckoSnapshot:
         if "Log version" in snap:
             self._log_version = snap["Log version"]
         self._bytes = bytes(
-            bytearray([int(b.strip()[2:], 16) for b in snap["Status Block"]])
+            bytearray([int(b.strip(), 16) for b in snap["Status Block"]])
         )
         self._timestamp = datetime.fromisoformat(snap["Snapshot UTC Time"])
         if "Name" in snap:

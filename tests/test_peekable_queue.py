@@ -1,7 +1,5 @@
 """Unit tests for the AsyncPeekableQueue ."""  # noqa: INP001
 
-# ruff: noqa: E501
-
 from geckolib.driver.async_peekablequeue import AsyncPeekableQueue
 
 

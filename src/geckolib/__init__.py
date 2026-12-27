@@ -97,7 +97,7 @@ def __getattr__(name: str) -> Any:
     importing it eagerly would stop the rest of the library being used there.
     """
     if name == "CUI":
-        from .utils import CUI
+        from .utils import CUI  # noqa: PLC0415
 
         return CUI
     msg = f"module {__name__!r} has no attribute {name!r}"

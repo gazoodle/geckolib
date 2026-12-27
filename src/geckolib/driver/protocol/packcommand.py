@@ -23,7 +23,7 @@ class GeckoPackCommandProtocolHandler(GeckoPacketProtocolHandler):
     """Pack Command handler."""
 
     @staticmethod
-    def set_value(  # noqa: PLR0913
+    def set_value(  # noqa: PLR0913, PLR0917
         seq: int,
         pack_type: int,
         config_version: int,
@@ -116,7 +116,7 @@ class GeckoPackCommandProtocolHandler(GeckoPacketProtocolHandler):
             self.is_set_value = True
             self.is_key_press = False
             self.length -= 5
-            config_version, log_version, self.position = struct.unpack(
+            _config_version, _log_version, self.position = struct.unpack(
                 ">BBH", remainder[4:8]
             )
             self.new_data = remainder[8:]

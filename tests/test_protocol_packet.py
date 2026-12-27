@@ -1,7 +1,5 @@
 """Unit tests for the UDP protocol handlers."""  # noqa: INP001
 
-# ruff: noqa: E501
-
 import unittest
 import unittest.mock
 

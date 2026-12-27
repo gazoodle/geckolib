@@ -22,7 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 class Button:
     """A button wrapper."""
 
-    def __init__(  # noqa: PLR0913
+    def __init__(  # noqa: PLR0913, PLR0917
         self,
         stdscr: _curses.window,
         y: int,
@@ -146,7 +146,7 @@ class AbstractDisplay(ABC):
 
     async def handle_mouse(self, mouse: tuple[int, int, int, int, int]) -> None:
         """Handle the mouse events."""
-        _id, x, y, z, bstate = mouse
+        _id, x, y, _z, bstate = mouse
         self._last_x = x
         self._last_y = y
         button = self._get_button(y, x)

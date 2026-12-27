@@ -35,7 +35,7 @@ class GeckoStructAccessor(Observable):
             return struct.pack(">H", data)
         raise OverflowError(length)
 
-    def __init__(  # noqa: PLR0913
+    def __init__(  # noqa: PLR0913, PLR0917
         self,
         struct_: GeckoAsyncStructure,
         path: str,
@@ -51,7 +51,7 @@ class GeckoStructAccessor(Observable):
         super().__init__()
 
         self.path: str = path
-        self.tag: str = path.split("/")[-1]
+        self.tag: str = path.rsplit("/", maxsplit=1)[-1]
         self.struct: GeckoAsyncStructure = struct_
         self.pos: int = pos
         self.accessor_type: str = accessor_type
@@ -263,6 +263,10 @@ class GeckoStructAccessor(Observable):
         """Equality comparator."""
         return self.value == other.value
 
+    # Accessors compare by their current value, which changes, so they must not
+    # be used as dict keys or set members.
+    __hash__ = None  # type: ignore[assignment]
+
 
 class GeckoByteStructAccessor(GeckoStructAccessor):
     """Structure accessor for bytes."""
@@ -352,7 +356,7 @@ class GeckoBoolStructAccessor(GeckoStructAccessor):
 class GeckoEnumStructAccessor(GeckoStructAccessor):
     """Structure accessopr for enumerations."""
 
-    def __init__(  # noqa: PLR0913
+    def __init__(  # noqa: PLR0913, PLR0917
         self,
         struct_: GeckoAsyncStructure,
         path: str,

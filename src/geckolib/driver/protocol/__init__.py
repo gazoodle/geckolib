@@ -44,7 +44,6 @@ __all__ = [
     "GeckoDeleteWatercareScheduleProtocolHandler",
     "GeckoGetChannelProtocolHandler",
     "GeckoGetWatercareModeProtocolHandler",
-    "GeckoGetWatercareModeProtocolHandler",
     "GeckoGetWatercareScheduleListProtocolHandler",
     "GeckoHelloProtocolHandler",
     "GeckoModifyWatercareScheduleProtocolHandler",

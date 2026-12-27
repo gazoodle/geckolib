@@ -33,7 +33,7 @@ elif argv[1] == "shell":
     GeckoShell.run(argv[2:])
 elif argv[1] == "simulator":
     install_logging(argv[1])
-    GeckoSimulator.run(["load ../tests/snapshots/default.snapshot", "start"] + argv[2:])
+    GeckoSimulator.run(["load ../tests/snapshots/default.snapshot", "start", *argv[2:]])
 elif argv[1] == "cui":
     install_logging(argv[1])
     # Imported here so that the other commands work without curses, which is

@@ -94,7 +94,7 @@ class GeckoSimulator(GeckoCmd, GeckoAsyncTaskMan):
         )
         self.prompt = "(GeckoSim) "
         try:
-            import readline
+            import readline  # noqa: PLC0415
 
             readline.set_completer_delims(" \r\n")
         except ImportError:
@@ -378,11 +378,7 @@ class GeckoSimulator(GeckoCmd, GeckoAsyncTaskMan):
 
         usage: diff <file1> <file2>
         """
-        file1 = arg
-        file2 = ""
-        rest = None
-        if " " in arg:
-            file1, file2, *rest = arg.split(" ")
+        file1 = arg.split(" ", maxsplit=1)[0]
         if not file1:
             print("Need at least one file.")
 

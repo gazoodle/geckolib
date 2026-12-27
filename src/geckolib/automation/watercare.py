@@ -102,7 +102,7 @@ class GeckoWaterCare(GeckoAutomationFacadeBase):
         if schedules is not None:
             self.change_schedules(schedules)
 
-    async def async_add_schedule(  # noqa: PLR0913
+    async def async_add_schedule(  # noqa: PLR0913, PLR0917
         self,
         mode: int | str,
         schedule_type: GeckoWatercareScheduleType,

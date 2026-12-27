@@ -329,9 +329,11 @@ class GeckoGetWatercareScheduleListProtocolHandler(GeckoPacketProtocolHandler):
             records = b"".join(
                 [
                     b"\x00\x01\x00\x00\x06\x00\x00\x00\x00",
-                    b"\x02\x01\x00\x01\x05\x06\x00\x12\x00"
-                    b"\x03\x01\x00\x00\x06\x06\x00\x12\x00"
-                    b"\x04\x01\x00\x01\x05\x00\x00\x00\x00",
+                    (
+                        b"\x02\x01\x00\x01\x05\x06\x00\x12\x00"
+                        b"\x03\x01\x00\x00\x06\x06\x00\x12\x00"
+                        b"\x04\x01\x00\x01\x05\x00\x00\x00\x00"
+                    ),
                 ]
             )
         return GeckoGetWatercareScheduleListProtocolHandler.get_response_fragment(
