@@ -386,6 +386,17 @@ it impacts the behaviour of the library, it needs changing. Anyway, it's back to
 this also revealed was that we don't need to do the full structure refresh that we had been doing either
 because that was to mitigate the missing change updates. Anyway, quite a big protocol change.
 
+## Done/Fixed in 1.0.20
+
+- Read-only support for the Onzen salt water system (issue #32). When a spa pack output is
+  configured to drive an Onzen, `facade.onzen.is_available` is true and the facade's sensor
+  lists gain "Onzen Start", "Onzen Duration" and "Onzen Runs Per Day", plus an "Onzen"
+  binary sensor for whether the pack is asking it to run. It can't be controlled yet
+- The shell's `state` command prints an Onzen line with the schedule and the pack's own
+  fields for it, including the remote command fields whose meaning isn't known yet, so that
+  owners can compare them with their app and keypad
+- `async_spa.py` is split into a package of four smaller modules. Imports are unchanged
+
 ## Done/Fixed in 1.0.19
 
 - Bump ruff to 0.16.2 and fix what it reports. The copyright notice rule is ignored, as the
