@@ -94,7 +94,7 @@ class GeckoAsyncUdpProtocol(asyncio.DatagramProtocol):
 
     def error_received(self, exc: BaseException) -> None:
         """Error received."""
-        _LOGGER.exception("GeckoAsyncUdpProtocol: Exception received %s", exc)
+        _LOGGER.error("GeckoAsyncUdpProtocol: Exception received", exc_info=exc)
 
     @property
     def isopen(self) -> bool:
