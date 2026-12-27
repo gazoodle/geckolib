@@ -386,6 +386,14 @@ it impacts the behaviour of the library, it needs changing. Anyway, it's back to
 this also revealed was that we don't need to do the full structure refresh that we had been doing either
 because that was to mitigate the missing change updates. Anyway, quite a big protocol change.
 
+## Done/Fixed in 1.0.19
+
+- Bump ruff to 0.16.2 and fix what it reports. The copyright notice rule is ignored, as the
+  LICENSE file covers the project
+- A UDP error is now logged with its traceback. The log call was made outside an exception
+  handler, so it had none
+- Require setuptools 83 or later to build
+
 ## Done/Fixed in 1.0.18
 
 - Watercare schedules can be read, added, modified and deleted (PR #106) [@jamietre]. The
