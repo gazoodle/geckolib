@@ -297,12 +297,14 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
         if self.facade.eco_mode is not None:
             print(self.facade.eco_mode)
         print(self.facade.error_sensor)
-        if self.facade.ingrid.is_available:
-            print(self.facade.ingrid)
-        if self.facade.heatpump.is_available:
-            print(self.facade.heatpump)
-        if self.facade.inmix.is_available:
-            print(self.facade.inmix)
+        for feature in (
+            self.facade.ingrid,
+            self.facade.heatpump,
+            self.facade.inmix,
+            self.facade.onzen,
+        ):
+            if feature.is_available:
+                print(feature)
 
     def monitor_get_states(self) -> list[str]:
         """Get the monitor states as a string list."""

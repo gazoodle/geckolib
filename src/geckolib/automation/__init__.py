@@ -15,6 +15,7 @@ from .keypad_backlight import GeckoKeypadBacklight
 from .light import GeckoLight
 from .mrsteam import MrSteam
 from .number import GeckoNumber
+from .onzen import GeckoOnzen
 from .pump import GeckoPump
 from .reminders import GeckoReminders
 from .sensors import GeckoBinarySensor, GeckoErrorSensor, GeckoSensor
@@ -41,6 +42,7 @@ __all__ = [
     "GeckoKeypadBacklight",
     "GeckoLight",
     "GeckoNumber",
+    "GeckoOnzen",
     "GeckoPump",
     "GeckoReminders",
     "GeckoSensor",

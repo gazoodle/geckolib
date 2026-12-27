@@ -14,6 +14,7 @@ from geckolib.automation.ingrid import GeckoInGrid
 from geckolib.automation.inmix import GeckoInMix
 from geckolib.automation.lockmode import GeckoLockMode
 from geckolib.automation.mrsteam import MrSteam
+from geckolib.automation.onzen import GeckoOnzen
 from geckolib.automation.waterfall import GeckoWaterfall
 from geckolib.config import GeckoConfig, config_sleep, set_config_mode
 from geckolib.const import GeckoConstants
@@ -281,6 +282,10 @@ class GeckoAsyncFacade(Observable):
             if binary_sensor[1] in self._spa.accessors
         ]
 
+        self._onzen = GeckoOnzen(self)
+        self._sensors.extend(self._onzen.sensors)
+        self._binary_sensors.extend(self._onzen.binary_sensors)
+
         self._error_sensor = GeckoErrorSensor(self)
 
         if GeckoConstants.KEY_ECON_ACTIVE in self._spa.accessors:
@@ -415,6 +420,11 @@ class GeckoAsyncFacade(Observable):
     def inmix(self) -> GeckoInMix:
         """Get the inMix handler."""
         return self._inmix
+
+    @property
+    def onzen(self) -> GeckoOnzen:
+        """Get the Onzen salt water system handler."""
+        return self._onzen
 
     @property
     def spa_in_use_sensor(self) -> GeckoAsyncFacade.SpaInUseSensor:
