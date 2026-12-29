@@ -78,6 +78,12 @@ class GeckoWaterCare(GeckoAutomationFacadeBase):
             self.active_mode = new_mode
             self._on_change(self, old_mode, self.active_mode)
 
+    async def async_refresh_mode(self) -> None:
+        """Get the active watercare mode from the spa."""
+        mode = await self._spa.async_get_watercare_mode()
+        if mode is not None:
+            self.change_watercare_mode(mode)
+
     @property
     def schedules(self) -> list[GeckoWatercareSchedule]:
         """Get the schedules for all the watercare modes."""
@@ -117,7 +123,8 @@ class GeckoWaterCare(GeckoAutomationFacadeBase):
         Add a schedule to a watercare mode.
 
         If `stop_day` is not given, `start_day` may be a single day or one of the
-        GeckoScheduleDay conveniences WEEKDAY, WEEKEND or EVERYDAY.
+        GeckoScheduleDay conveniences WEEKDAY, WEEKEND or EVERYDAY. The minutes
+        must be 0 or 30, or ValueError is raised.
         """
         if isinstance(mode, str):
             mode = GeckoConstants.WATERCARE_MODE_STRING.index(mode)
@@ -140,7 +147,11 @@ class GeckoWaterCare(GeckoAutomationFacadeBase):
         return added
 
     async def async_modify_schedule(self, schedule: GeckoWatercareSchedule) -> bool:
-        """Modify an existing schedule, which is identified by its mode/type/number."""
+        """
+        Modify an existing schedule, which is identified by its mode/type/number.
+
+        The minutes must be 0 or 30, or ValueError is raised.
+        """
         modified = await self._spa.async_modify_watercare_schedule(schedule)
         await self.async_refresh_schedules()
         return modified

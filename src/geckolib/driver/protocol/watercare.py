@@ -40,6 +40,8 @@ SCHEDULE_FORMAT = ">9B"
 SCHEDULE_RECORD_SIZE = struct.calcsize(SCHEDULE_FORMAT)
 # Deleting only needs to identify the schedule: (mode, type, number)
 SCHEDULE_KEY_FORMAT = ">3B"
+# Schedules are set in 30 minute increments, see the in.touch 2 technical manual
+SCHEDULE_MINUTES = (0, 30)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,6 +120,21 @@ class GeckoWatercareSchedule:
             raise ValueError(msg)
         if not 0 <= self.number <= 255:  # noqa: PLR2004
             msg = f"Schedule number must fit in a byte in {self}"
+            raise ValueError(msg)
+
+    def check_can_be_set(self) -> None:
+        """
+        Raise ValueError if the spa can't be given these times.
+
+        Times must be on the hour or the half hour. This isn't part of the
+        validation above, so that a schedule the spa already has can always be
+        read and deleted.
+        """
+        if (
+            self.start_minute not in SCHEDULE_MINUTES
+            or self.stop_minute not in SCHEDULE_MINUTES
+        ):
+            msg = f"Times must be in 30 minute increments in {self}"
             raise ValueError(msg)
 
     @property
@@ -292,15 +309,23 @@ class GeckoGetWatercareScheduleListProtocolHandler(GeckoPacketProtocolHandler):
 
     The spa may split the list over several WCREQ packets. Each starts with two
     bytes: the index of this packet, and the index of the next packet (0 if
-    this was the last). The handler collects all the fragments, and only
-    finishes when the last has arrived.
+    this was the last). The handler collects the fragments in whatever order
+    they arrive, and only finishes when it has all of them.
+
+    `fragments` lets the handlers of repeated requests share what they collect,
+    so that a retry only has to fill the gaps.
     """
 
-    def __init__(self, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        fragments: dict[int, tuple[int, list[GeckoWatercareSchedule]]] | None = None,
+        **kwargs: Any,
+    ) -> None:
         """Initialize the schedule list handler."""
         super().__init__(**kwargs)
         self.schedules: list[GeckoWatercareSchedule] = []
-        self._expected_index = 0
+        # The index of the next fragment, and the schedules, by fragment index
+        self._fragments = {} if fragments is None else fragments
         self._is_complete = False
 
     @property
@@ -368,30 +393,32 @@ class GeckoGetWatercareScheduleListProtocolHandler(GeckoPacketProtocolHandler):
             _LOGGER.warning("Ignoring truncated watercare schedule packet")
             return
         index, next_index = remainder[0], remainder[1]
-        if index == 0:
-            # A (re)start of the list
-            self.schedules = []
-        elif index != self._expected_index:
-            _LOGGER.warning(
-                "Watercare schedule packet %d received, expected %d, ignored",
-                index,
-                self._expected_index,
-            )
-            return
-
+        schedules: list[GeckoWatercareSchedule] = []
         body = remainder[2:]
         usable = len(body) - len(body) % SCHEDULE_RECORD_SIZE
         for offset in range(0, usable, SCHEDULE_RECORD_SIZE):
             record = body[offset : offset + SCHEDULE_RECORD_SIZE]
             try:
-                self.schedules.append(GeckoWatercareSchedule.unpack(record))
+                schedules.append(GeckoWatercareSchedule.unpack(record))
             except ValueError:
                 _LOGGER.warning("Ignoring invalid watercare schedule %r", record)
 
-        self._expected_index = next_index
-        if next_index == 0:
-            self._is_complete = True
-            self._should_remove_handler = True
+        self._fragments[index] = (next_index, schedules)
+        self._assemble()
+
+    def _assemble(self) -> None:
+        """Join the fragments, from the first up to the last or the first gap."""
+        self.schedules = []
+        index = 0
+        for _ in range(len(self._fragments)):
+            if index not in self._fragments:
+                return
+            index, schedules = self._fragments[index]
+            self.schedules.extend(schedules)
+            if index == 0:
+                self._is_complete = True
+                self._should_remove_handler = True
+                return
 
     async def wait_for_response(
         self,
@@ -401,7 +428,7 @@ class GeckoGetWatercareScheduleListProtocolHandler(GeckoPacketProtocolHandler):
         """Wait for every fragment of the response, not just the first."""
         while not self._is_complete:
             if await super().wait_for_response(protocol, packet_timeout):
-                return True  # Timed out, the caller will retry from the start
+                return True  # Timed out, the caller will ask again
         return False
 
 

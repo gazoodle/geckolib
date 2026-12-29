@@ -708,9 +708,7 @@ class GeckoAsyncSpaMan(ABC, GeckoAsyncTaskMan):
         elif event == GeckoSpaEvent.RUNNING_SPA_WATER_CARE_ERROR:
             assert self.facade is not None  # noqa: S101
             assert self._spa is not None  # noqa: S101
-            self.facade.water_care.change_watercare_mode(
-                await self._spa.async_get_watercare_mode()
-            )
+            await self.facade.water_care.async_refresh_mode()
             await self.facade.water_care.async_refresh_schedules()
 
         if self._status_sensor is not None:
