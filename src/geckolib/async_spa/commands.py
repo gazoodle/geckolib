@@ -86,21 +86,22 @@ class GeckoAsyncSpaCommands(GeckoAsyncSpaCore):
         await self._event_handler(GeckoSpaEvent.RUNNING_SPA_WATER_CARE_ERROR)
 
     async def async_get_watercare_mode(self) -> int | None:
-        """Get the watercare mode."""
+        """Get the watercare mode. Returns None if it could not be retrieved."""
         if not self.is_connected:
             _LOGGER.warning("Cannot get watercare when spa not connected")
-            return 0
+            return None
         if not self.is_responding_to_pings:
             _LOGGER.debug("Cannot get watercare when spa not responding to pings")
-            return 0
+            return None
         assert self._protocol is not None  # noqa: S101
         get_watercare_handler = await self._protocol.get(
             self._get_watercare_handler_func
         )
 
         if get_watercare_handler is None:
-            _LOGGER.error("Cannot get watercare mode, protocol retry time exceeded")
-            await self._event_handler(GeckoSpaEvent.ERROR_PROTOCOL_RETRY_TIME_EXCEEDED)
+            # A missing answer isn't a lost connection. The ping loop already
+            # notices a spa that has really gone.
+            _LOGGER.warning("The spa did not send its watercare mode")
             return None
 
         return get_watercare_handler.mode
@@ -142,9 +143,13 @@ class GeckoAsyncSpaCommands(GeckoAsyncSpaCore):
             _LOGGER.debug("Cannot get watercare schedules when spa not responding")
             return None
         assert self._protocol is not None  # noqa: S101
+        # The list comes in several packets. Keep the ones that arrived when the
+        # request is repeated, as on a poor link an answer is rarely complete.
+        fragments: dict[int, tuple[int, list[GeckoWatercareSchedule]]] = {}
         handler = await self._protocol.get(
             lambda: GeckoGetWatercareScheduleListProtocolHandler.get(
                 self._protocol.get_and_increment_sequence_counter(),
+                fragments=fragments,
                 parms=self.sendparms,
             )
         )
@@ -193,7 +198,13 @@ class GeckoAsyncSpaCommands(GeckoAsyncSpaCore):
     async def async_add_watercare_schedule(
         self, schedule: GeckoWatercareSchedule
     ) -> bool:
-        """Add a watercare schedule. Returns True if the spa acknowledged it."""
+        """
+        Add a watercare schedule.
+
+        Returns True if the spa acknowledged it. Raises ValueError if the times
+        are not on the hour or the half hour.
+        """
+        schedule.check_can_be_set()
         return await self._async_change_watercare_schedule(
             "add",
             lambda seq: GeckoAddWatercareScheduleProtocolHandler.add(
@@ -208,8 +219,10 @@ class GeckoAsyncSpaCommands(GeckoAsyncSpaCore):
         Modify a watercare schedule.
 
         The schedule to change is identified by its mode, type and number.
-        Returns True if the spa acknowledged it.
+        Returns True if the spa acknowledged it. Raises ValueError if the times
+        are not on the hour or the half hour.
         """
+        schedule.check_can_be_set()
         return await self._async_change_watercare_schedule(
             "modify",
             lambda seq: GeckoModifyWatercareScheduleProtocolHandler.modify(
@@ -267,14 +280,14 @@ class GeckoAsyncSpaCommands(GeckoAsyncSpaCore):
             parms=self.sendparms,
         )
 
-    async def async_get_reminders(self) -> list[tuple]:
-        """Get the reminders."""
+    async def async_get_reminders(self) -> list[tuple] | None:
+        """Get the reminders. Returns None if they could not be retrieved."""
         if not self.is_connected:
             _LOGGER.warning("Cannot get reminders when spa not connected")
-            return []
+            return None
         if not self.is_responding_to_pings:
             _LOGGER.debug("Cannot get reminders when spa not responding to pings")
-            return []
+            return None
 
         assert self._protocol is not None  # noqa: S101
         get_reminders_handler = await self._protocol.get(
@@ -282,9 +295,10 @@ class GeckoAsyncSpaCommands(GeckoAsyncSpaCore):
         )
 
         if get_reminders_handler is None:
-            _LOGGER.error("Cannot get reminders, protocol retry time exceeded")
-            await self._event_handler(GeckoSpaEvent.ERROR_PROTOCOL_RETRY_TIME_EXCEEDED)
-            return []
+            # A missing answer isn't a lost connection. The ping loop already
+            # notices a spa that has really gone.
+            _LOGGER.warning("The spa did not send its reminders")
+            return None
 
         return get_reminders_handler.reminders
 

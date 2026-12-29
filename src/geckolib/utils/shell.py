@@ -439,7 +439,8 @@ class GeckoShell(GeckoCmd, GeckoAsyncSpaMan):
         schedule delete <mode> <number>
 
         <mode> is the number shown by `schedules`. <days> is a day (`mon`), a
-        range (`mon-fri`), or `weekday`, `weekend` or `everyday`. Times are HH:MM.
+        range (`mon-fri`), or `weekday`, `weekend` or `everyday`. Times are HH:MM,
+        on the hour or the half hour.
         """
         assert self.facade is not None  # noqa: S101
         water_care = self.facade.water_care

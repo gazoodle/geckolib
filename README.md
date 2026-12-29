@@ -131,7 +131,7 @@ Spa$ watercare Weekender
 Each watercare mode has its own Economy and Filtration schedules. List them with
 `schedules`, and add, change or remove them with `schedule`. The `<mode>` is the number
 shown by `schedules`, `<days>` is a day (`mon`), a range (`mon-fri`), or one of `weekday`,
-`weekend` or `everyday`, and times are `HH:MM`.
+`weekend` or `everyday`, and times are `HH:MM`, on the hour or the half hour.
 
 ```
 

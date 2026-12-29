@@ -183,16 +183,14 @@ class GeckoAsyncFacade(Observable):
                 elif do_check:
                     if self._water_care.is_available:
                         _LOGGER.debug("Facade update: Get watercare mode")
-                        self._water_care.change_watercare_mode(
-                            await self._spa.async_get_watercare_mode()
-                        )
+                        await self._water_care.async_refresh_mode()
                         _LOGGER.debug("Facade update: Get watercare schedules")
                         await self._water_care.async_refresh_schedules()
                     if self._reminders_manager.is_available:
                         _LOGGER.debug("Facade update: Get reminders")
-                        self._reminders_manager.change_reminders(
-                            await self._spa.async_get_reminders()
-                        )
+                        reminders = await self._spa.async_get_reminders()
+                        if reminders is not None:
+                            self._reminders_manager.change_reminders(reminders)
                     self._on_config_device_change()
 
                     # After we've been round here at least once, we're ready
